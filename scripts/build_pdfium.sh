@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
 print_usage() {
     cat <<'USAGE'
 Usage: build_pdfium.sh --pdfium-ref <commit> --target-os <ubuntu|alpine> --arch <amd64|arm64> [options]
@@ -520,6 +522,10 @@ if [[ -f /etc/alpine-release ]]; then
     fi
 fi
 
+# Build libpdfium.so as one self-contained shared library that exports only the PDFium API (issue #1)
+echo "-- patching PDFium for a self-contained shared library"
+python3 "${SCRIPT_DIR}/patch_pdfium_shared_library.py" "${PDFIUM_SRC_DIR}"
+
 # Now run hooks (after all patching is done)
 echo "-- running gclient hooks"
 cd "${BUILD_DIR}"
@@ -528,7 +534,11 @@ cd "${PDFIUM_SRC_DIR}"
 
 GN_ARGS=(
     "is_debug=false"
-    "is_component_build=true"
+    # not a component build: Abseil, ICU, partition_alloc etc. are linked into libpdfium.so with hidden visibility;
+    # their own shared libraries would interpose other copies of them in the process, such as libnode's (issue #1)
+    "is_component_build=false"
+    # a library must not replace the process allocator (malloc, free, operator new)
+    "use_allocator_shim=false"
     "pdf_is_standalone=true"
     "pdf_enable_v8=false"
     "pdf_enable_xfa=false"
@@ -552,7 +562,6 @@ if [[ -f /etc/alpine-release ]]; then
         "is_clang=true"
         "clang_base_path=\"/usr\""
         "clang_use_chrome_plugins=false"
-        "use_allocator_shim=false"
     )
 elif [[ "${HOST_ARCH}" == "aarch64" ]]; then
     echo "-- configuring for ARM64: using system clang"
@@ -575,6 +584,9 @@ ${GN_CMD} gen "${OUT_DIR}" --args="${GN_ARGS_JOINED}"
 
 echo "-- building pdfium"
 /usr/bin/env ninja -C "${OUT_DIR}" -j "${JOBS}" pdfium
+
+echo "-- checking that libpdfium.so is self-contained"
+"${SCRIPT_DIR}/check_pdfium_library.sh" --headers "${PDFIUM_SRC_DIR}/public" "${OUT_DIR}/libpdfium.so"
 
 echo "-- build complete"
 echo "-- listing build outputs:"

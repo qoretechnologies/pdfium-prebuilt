@@ -13,6 +13,11 @@ on:
         description: "Release tag (default: M<milestone>-YYYY-MM-DD)"
         required: false
         default: ""
+      publish:
+        description: "Publish the release; false builds, checks and tests all four targets without a release"
+        required: false
+        type: boolean
+        default: true
 
 env:
   DEPOT_TOOLS_UPDATE: "0"
@@ -438,6 +443,7 @@ jobs:
             --dir dist/alpine-arm64 || echo "Warning: temp release not found"
           ls -la dist/alpine-arm64/ || true
       - name: Set release tag
+        if: inputs.publish
         id: tag
         run: |
           if [[ -n "${{ inputs.release_tag }}" ]]; then
@@ -448,6 +454,7 @@ jobs:
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
       - name: Create release
+        if: inputs.publish
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}

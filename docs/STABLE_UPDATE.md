@@ -22,9 +22,13 @@ Examples:
 
 1) Pick the PDFium commit:
    - Record it as `PDFIUM_REF`.
-2) Run the GitHub Actions workflow with inputs:
+2) Run the GitHub Actions workflow with `publish` unchecked (false) first: it builds all four targets, checks that
+   each `libpdfium.so` is self-contained (`scripts/check_pdfium_library.sh`) and runs the functional tests, without
+   a release.  Then run it again with `publish` checked to publish the release.  Inputs:
    - `pdfium_ref`: the commit hash
    - `chromium_milestone`: `M*`
+   - `release_tag` (optional): the release tag
+   - `publish`: false for a build-only run, true (the default) to publish the release
 3) Verify release assets exist for:
    - Ubuntu resolute: `ubuntu/amd64`, `ubuntu/arm64`
    - Alpine 3.23: `alpine/amd64`, `alpine/arm64`

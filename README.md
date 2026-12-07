@@ -48,9 +48,16 @@ Artifacts are published as `pdfium-<commit>-<target_os>-<arch>.tar.xz` and
 include:
 
 - `include/` headers
-- `lib/libpdfium.so` and/or `lib/libpdfium.a`
+- `lib/libpdfium.so` (one self-contained shared library, see below) and/or `lib/libpdfium.a`
 - `VERSION` metadata
 - `LICENSES/` for PDFium and third-party notices
+
+`libpdfium.so` is built without the component build and without the allocator shim: Abseil, ICU,
+partition_alloc, FreeType, zlib, HarfBuzz etc. are linked into it with hidden visibility, it exports only the PDFium
+API (`FPDF*`, `FORM_*`, `FSDK_*`), and it needs no other library of this package.  The libraries of a component build
+export every symbol and would interpose other copies of the same libraries in the process (for example the Abseil and
+ICU of libnode when both are loaded with `RTLD_GLOBAL`), and its allocator shim would replace the process allocator
+(issue #1).  `scripts/check_pdfium_library.sh` checks this in the build and when packaging.
 
 Example download:
 
