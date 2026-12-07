@@ -138,6 +138,15 @@ if [[ ! -d "${DEPOT_TOOLS_DIR}" ]]; then
     run_with_retries git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git "${DEPOT_TOOLS_DIR}"
 fi
 
+# On Alpine/musl, depot_tools must use the system Python: its hermetic CPython (python-bin/python3, bootstrapped from
+# CIPD) and its vpython binaries are glibc-based and are never bootstrapped here.  Since depot_tools d4e958941
+# (2026-09-07) its ninja wrapper runs python-bin/python3, which fails with "python3_bin_reldir.txt not found" unless
+# DEPOT_TOOLS_BOOTSTRAP_PYTHON3=0 opts out of the hermetic interpreter (depot_tools: "Platforms without a hermetic
+# CPython CIPD package can opt out")
+if [[ -f /etc/alpine-release ]]; then
+    export DEPOT_TOOLS_BOOTSTRAP_PYTHON3=0
+fi
+
 # On Alpine/musl, create vpython3 wrapper to use system Python
 # (depot_tools' vpython binaries are glibc-based and don't work on musl)
 if [[ -f /etc/alpine-release ]]; then
