@@ -153,6 +153,8 @@ SAFE_REF="${PDFIUM_REF//\//-}"
 TARBALL_NAME="pdfium-${SAFE_REF}-${TARGET_OS}-${ARCH}.tar.xz"
 mkdir -p "${DIST_DIR}"
 
-tar -C "${STAGE_DIR}" -cJf "${DIST_DIR}/${TARBALL_NAME}" .
+# the archive's entries are root's and writable by their owner only, whatever the umask of the build and the modes
+# of the staged files: an archive extracted as root must not leave the library or its directories writable by others
+tar --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' -C "${STAGE_DIR}" -cJf "${DIST_DIR}/${TARBALL_NAME}" .
 
 echo "-- wrote ${DIST_DIR}/${TARBALL_NAME}"

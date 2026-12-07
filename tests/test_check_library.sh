@@ -141,11 +141,28 @@ mkdir -p "${PDFIUM_SRC}/public" pkg-good pkg-component
 cp include/*.h "${PDFIUM_SRC}/public/"
 echo "PDFium License" > "${PDFIUM_SRC}/LICENSE"
 cp good/libpdfium.so pkg-good/
-"${ROOT_DIR}/scripts/package_pdfium.sh" --pdfium-src "${PDFIUM_SRC}" --pdfium-out pkg-good --target-os ubuntu \
-    --arch amd64 --pdfium-ref c0ffee --chromium-milestone M148 --dist-dir "${WORK_DIR}/dist-good"
+# packaged with a umask that leaves the staged files writable by everyone, as a build container's can
+(umask 000 && "${ROOT_DIR}/scripts/package_pdfium.sh" --pdfium-src "${PDFIUM_SRC}" --pdfium-out pkg-good \
+    --target-os ubuntu --arch amd64 --pdfium-ref c0ffee --chromium-milestone M148 --dist-dir "${WORK_DIR}/dist-good")
 # the listing is read whole: grep -q on a pipe can end tar with SIGPIPE (exit 141 under pipefail)
 CONTENTS=$(tar -tf "${WORK_DIR}/dist-good/pdfium-c0ffee-ubuntu-amd64.tar.xz")
 grep -q "lib/libpdfium.so" <<< "${CONTENTS}"
+# no entry is writable by its group or others, and every entry is root's
+LISTING=$(tar --numeric-owner -tvf "${WORK_DIR}/dist-good/pdfium-c0ffee-ubuntu-amd64.tar.xz")
+WRITABLE=$(awk 'substr($1, 6, 1) == "w" || substr($1, 9, 1) == "w"' <<< "${LISTING}")
+if [[ -n "${WRITABLE}" ]]; then
+    echo "FAIL: entries writable by their group or others:" >&2
+    echo "${WRITABLE}" >&2
+    exit 1
+fi
+NOT_ROOT=$(awk '$2 != "0/0"' <<< "${LISTING}")
+if [[ -n "${NOT_ROOT}" ]]; then
+    echo "FAIL: entries not owned by root:" >&2
+    echo "${NOT_ROOT}" >&2
+    exit 1
+fi
+grep -q '^-rwxr-xr-x .* \./lib/libpdfium.so$' <<< "${LISTING}" || { echo "FAIL: library mode: ${LISTING}" >&2; exit 1; }
+echo "-- packaged modes: ok"
 
 cp dep/libpdfium.so dep/libthird_party_abseil-cpp_absl.so pkg-component/
 if "${ROOT_DIR}/scripts/package_pdfium.sh" --pdfium-src "${PDFIUM_SRC}" --pdfium-out pkg-component --target-os ubuntu \
