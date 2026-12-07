@@ -34,7 +34,8 @@ DIST_DIR="${WORK_DIR}/dist"
     --pdfium-ref deadbeef \
     --target-image ubuntu:resolute \
     --chromium-milestone M126 \
-    --dist-dir "${DIST_DIR}"
+    --dist-dir "${DIST_DIR}" \
+    --skip-library-check
 
 TARBALL="${DIST_DIR}/pdfium-deadbeef-ubuntu-amd64.tar.xz"
 if [[ ! -f "${TARBALL}" ]]; then

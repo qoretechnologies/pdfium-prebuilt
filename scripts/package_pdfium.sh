@@ -9,6 +9,7 @@ Usage: package_pdfium.sh --pdfium-src <path> --pdfium-out <path> --target-os <ub
 Options:
   --dist-dir <path>       Output directory for release artifacts (default: ./dist)
   --target-image <image>  Build container target recorded in VERSION metadata
+  --skip-library-check    Do not check that libpdfium.so is self-contained (for the packaging tests' stub files)
 USAGE
 }
 
@@ -20,6 +21,8 @@ PDFIUM_REF=""
 CHROMIUM_MILESTONE=""
 TARGET_IMAGE=""
 DIST_DIR=""
+LIBRARY_CHECK=true
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -55,6 +58,10 @@ while [[ $# -gt 0 ]]; do
             DIST_DIR="$2"
             shift 2
             ;;
+        --skip-library-check)
+            LIBRARY_CHECK=false
+            shift
+            ;;
         -h|--help)
             print_usage
             exit 0
@@ -87,11 +94,8 @@ if [[ ! -f "${PDFIUM_LICENSE}" ]]; then
     exit 1
 fi
 
-# PDFium outputs libraries with various names depending on build configuration
-# For component builds (is_component_build=true), there are multiple .so files
-# For non-component builds, there's a single libpdfium.a or libpdfium.so
-
-# Count shared libraries
+# The build makes one self-contained libpdfium.so (a non-component build, issue #1) or a static libpdfium.a; the
+# shared libraries of a component build (Abseil, ICU, partition_alloc, ...) are not packaged
 SHARED_COUNT=$(find "${PDFIUM_OUT}" -maxdepth 1 -name "*.so" 2>/dev/null | wc -l)
 echo "Found ${SHARED_COUNT} shared libraries in ${PDFIUM_OUT}"
 
@@ -102,14 +106,17 @@ mkdir -p "${STAGE_DIR}/include" "${STAGE_DIR}/lib" "${STAGE_DIR}/LICENSES"
 cp -R "${PDFIUM_SRC}/public/." "${STAGE_DIR}/include/"
 
 if [[ ${SHARED_COUNT} -gt 0 ]]; then
-    echo "Packaging component build (multiple .so files)..."
-    # Copy all shared libraries for component builds
-    for so_file in "${PDFIUM_OUT}"/*.so; do
-        if [[ -f "${so_file}" ]]; then
-            cp "${so_file}" "${STAGE_DIR}/lib/"
-            echo "  copied $(basename "${so_file}")"
-        fi
-    done
+    if [[ ! -f "${PDFIUM_OUT}/libpdfium.so" || ${SHARED_COUNT} -ne 1 ]]; then
+        echo "Expected exactly one shared library, libpdfium.so, in ${PDFIUM_OUT} (a component build is not packaged):" >&2
+        find "${PDFIUM_OUT}" -maxdepth 1 -name "*.so" >&2
+        exit 1
+    fi
+    if [[ "${LIBRARY_CHECK}" == true ]]; then
+        "${SCRIPT_DIR}/check_pdfium_library.sh" "${PDFIUM_OUT}/libpdfium.so"
+    fi
+    echo "Packaging shared library..."
+    cp "${PDFIUM_OUT}/libpdfium.so" "${STAGE_DIR}/lib/"
+    echo "  copied libpdfium.so"
 elif [[ -f "${PDFIUM_OUT}/obj/libpdfium.a" ]]; then
     echo "Packaging static build..."
     cp "${PDFIUM_OUT}/obj/libpdfium.a" "${STAGE_DIR}/lib/libpdfium.a"
