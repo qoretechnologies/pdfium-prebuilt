@@ -112,7 +112,7 @@ if [[ ${SHARED_COUNT} -gt 0 ]]; then
         exit 1
     fi
     if [[ "${LIBRARY_CHECK}" == true ]]; then
-        "${SCRIPT_DIR}/check_pdfium_library.sh" "${PDFIUM_OUT}/libpdfium.so"
+        "${SCRIPT_DIR}/check_pdfium_library.sh" --headers "${PDFIUM_SRC}/public" "${PDFIUM_OUT}/libpdfium.so"
     fi
     echo "Packaging shared library..."
     cp "${PDFIUM_OUT}/libpdfium.so" "${STAGE_DIR}/lib/"

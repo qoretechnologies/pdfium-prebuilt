@@ -586,7 +586,7 @@ echo "-- building pdfium"
 /usr/bin/env ninja -C "${OUT_DIR}" -j "${JOBS}" pdfium
 
 echo "-- checking that libpdfium.so is self-contained"
-"${SCRIPT_DIR}/check_pdfium_library.sh" "${OUT_DIR}/libpdfium.so"
+"${SCRIPT_DIR}/check_pdfium_library.sh" --headers "${PDFIUM_SRC_DIR}/public" "${OUT_DIR}/libpdfium.so"
 
 echo "-- build complete"
 echo "-- listing build outputs:"
